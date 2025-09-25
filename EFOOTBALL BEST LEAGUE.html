@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>League Manager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .page {
+            display: none;
+            flex-direction: column;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        .page.active {
+            display: flex;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .odd-input {
+            width: 60px;
+            text-align: center;
+        }
+        /* Custom scrollbar for better visuals */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #e5e7eb;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #9ca3af;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #6b7280;
+        }
+        .form-letter {
+            width: 20px;
+            height: 20px;
+            display: inline-flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 0.75rem;
+            border-radius: 4px;
+            color: white;
+            margin-right: 2px;
+        }
+        .form-W { background-color: #10B981; }
+        .form-D { background-color: #FBBF24; }
+        .form-L { background-color: #EF4444; }
+
+        /* Custom classes for Win % color coding */
+        .win-percent-color-100 { color: #10B981; } /* Green */
+        .win-percent-color-80 { color: #34D399; } /* Light Green */
+        .win-percent-color-60 { color: #FBBF24; } /* Orange */
+        .win-percent-color-40 { color: #F87171; } /* Light Red */
+        .win-percent-color-0 { color: #EF4444; } /* Red */
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-4 bg-gray-100">
+
+    <div id="message-box" class="fixed top-4 z-50 transition-all duration-500 transform opacity-0 translate-y-[-20px]">
+        <div class="px-6 py-3 rounded-lg shadow-xl text-center text-white font-bold transition-all duration-500"></div>
+    </div>
+
+    <div class="w-full max-w-4xl bg-white rounded-xl shadow-lg p-6 flex flex-col">
+        <h1 class="text-3xl font-bold text-center text-gray-800 mb-6">EFootball League Manager</h1>
+
+        <!-- Navigation Tabs -->
+        <div class="flex justify-center mb-6 space-x-2 sm:space-x-4">
+            <button class="tab-button px-4 py-2 sm:px-6 sm:py-3 rounded-full text-sm sm:text-base font-semibold transition-all duration-300 bg-blue-600 text-white hover:bg-blue-700" data-tab="teams">Teams</button>
+            <button class="tab-button px-4 py-2 sm:px-6 sm:py-3 rounded-full text-sm sm:text-base font-semibold transition-all duration-300 bg-gray-200 text-gray-700 hover:bg-gray-300" data-tab="fixtures">Fixtures</button>
+            <button class="tab-button px-4 py-2 sm:px-6 sm:py-3 rounded-full text-sm sm:text-base font-semibold transition-all duration-300 bg-gray-200 text-gray-700 hover:bg-gray-300" data-tab="table">Table</button>
+        </div>
+
+        <!-- Teams Page -->
+        <div id="teams" class="page active flex-col space-y-4">
+            <div class="p-4 bg-gray-50 rounded-lg border border-gray-200 shadow-sm flex flex-col md:flex-row md:items-center space-y-3 md:space-y-0 md:space-x-4">
+                <input type="text" id="new-team-name" placeholder="Enter Team Name" class="flex-grow p-3 rounded-lg border-2 border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                <button id="add-team-btn" class="w-full md:w-auto px-6 py-3 bg-blue-600 text-white font-bold rounded-lg shadow-md hover:bg-blue-700 transition-all duration-200">Add Team</button>
+            </div>
+            
+            <div class="bg-white rounded-lg p-4 border border-gray-200 shadow-sm">
+                <h3 class="text-xl font-bold mb-4 text-gray-800">Current Teams (<span id="team-count">0</span>)</h3>
+                <ul id="teams-list" class="space-y-3">
+                    <!-- Teams will be dynamically added here -->
+                </ul>
+            </div>
+
+            <div class="bg-white rounded-lg p-4 border border-gray-200 shadow-sm flex flex-col space-y-4">
+                <div class="flex items-center space-x-2">
+                    <input type="checkbox" id="double-round-robin" class="form-checkbox h-5 w-5 text-blue-600 rounded-md">
+                    <label for="double-round-robin" class="text-gray-700">Double Round-Robin</label>
+                </div>
+                <button id="generate-fixtures-btn" class="w-full px-6 py-3 bg-green-600 text-white font-bold rounded-lg shadow-md hover:bg-green-700 transition-all duration-200">Generate Fixtures</button>
+                <div class="flex justify-between space-x-2">
+                    <button id="save-data-btn" class="w-1/2 px-6 py-3 bg-gray-600 text-white font-bold rounded-lg shadow-md hover:bg-gray-700 transition-all duration-200">Save Progress</button>
+                    <button id="load-data-btn" class="w-1/2 px-6 py-3 bg-gray-400 text-white font-bold rounded-lg shadow-md hover:bg-gray-500 transition-all duration-200">Load Progress</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Fixtures Page -->
+        <div id="fixtures" class="page flex-col">
+            <div id="fixtures-nav" class="flex items-center justify-between p-2 mb-4 bg-gray-200 rounded-lg shadow-sm">
+                <button id="prev-matchday-btn" class="p-2 rounded-full hover:bg-gray-300 transition-colors duration-200">&lt;</button>
+                <span id="matchday-title" class="text-lg font-bold text-gray-800">Matchday 1</span>
+                <button id="next-matchday-btn" class="p-2 rounded-full hover:bg-gray-300 transition-colors duration-200">&gt;</button>
+            </div>
+            
+            <div id="fixtures-list" class="space-y-4">
+                <!-- Fixtures will be dynamically added here -->
+            </div>
+        </div>
+        
+        <!-- Table Page -->
+        <div id="table" class="page flex-col">
+            <div class="overflow-x-auto bg-white rounded-lg shadow-sm">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th scope="col" class="px-2 sm:px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">#</th>
+                            <th scope="col" class="px-2 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Team</th>
+                            <th scope="col" class="px-2 sm:px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">P</th>
+                            <th scope="col" class="px-2 sm:px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">W</th>
+                            <th scope="col" class="px-2 sm:px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">D</th>
+                            <th scope="col" class="px-2 sm:px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">L</th>
+                            <th scope="col" class="px-2 sm:px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">GF</th>
+                            <th scope="col" class="px-2 sm:px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">GA</th>
+                            <th scope="col" class="px-2 sm:px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">GD</th>
+                            <th scope="col" class="px-2 sm:px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Pts</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body" class="bg-white divide-y divide-gray-200">
+                        <!-- Table rows will be dynamically added here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Modals -->
+
+    <!-- Report Score Modal -->
+    <div id="report-modal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+        <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
+            <h3 class="text-xl font-bold mb-4">Report Match Result</h3>
+            <p id="match-teams" class="text-center text-lg font-semibold mb-4"></p>
+            <div class="flex justify-center space-x-4 mb-4">
+                <input type="number" id="home-score" placeholder="Home" class="w-24 p-2 text-center rounded-md border-2 border-gray-300">
+                <span class="text-2xl font-bold">-</span>
+                <input type="number" id="away-score" placeholder="Away" class="w-24 p-2 text-center rounded-md border-2 border-gray-300">
+            </div>
+            <div class="flex justify-end space-x-4">
+                <button id="cancel-report-btn" class="px-4 py-2 bg-gray-300 text-gray-800 rounded-lg hover:bg-gray-400">Cancel</button>
+                <button id="save-report-btn" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Save Result</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Match Details Modal -->
+    <div id="details-modal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+        <div class="relative top-10 mx-auto p-6 border w-11/12 md:w-3/4 lg:w-2/3 shadow-lg rounded-md bg-white">
+            <h3 class="text-2xl font-bold text-center mb-4">Match Details</h3>
+            
+            <div class="flex flex-col md:flex-row justify-center items-start mb-6">
+                <!-- Home Team Details -->
+                <div class="w-full md:w-1/2 p-4 md:border-r-2 md:border-gray-300">
+                    <h4 class="text-xl font-semibold text-center mb-2" id="details-home-team"></h4>
+                    <p class="text-sm text-center text-gray-600" id="details-home-stats"></p>
+                    <div class="mt-4 p-4 bg-gray-50 rounded-lg shadow-inner">
+                        <h5 class="font-bold text-gray-700 mb-2">Team Stats:</h5>
+                        <ul class="text-sm space-y-1">
+                            <li><span class="font-semibold">Played:</span> <span id="home-played"></span></li>
+                            <li><span class="font-semibold">Wins:</span> <span id="home-wins"></span></li>
+                            <li><span class="font-semibold">Losses:</span> <span id="home-losses"></span></li>
+                            <li><span class="font-semibold">Draws:</span> <span id="home-draws"></span></li>
+                            <li><span class="font-semibold">Win %:</span> <span id="home-win-percent"></span></li>
+                            <li><span class="font-semibold">Form:</span> <span id="home-form"></span></li>
+                            <li><span class="font-semibold">Win Streak:</span> <span id="home-win-streak"></span></li>
+                            <li><span class="font-semibold">Goals For:</span> <span id="home-gf"></span></li>
+                            <li><span class="font-semibold">Goals Against:</span> <span id="home-ga"></span></li>
+                            <li><span class="font-semibold">Goal Diff:</span> <span id="home-gd"></span></li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <!-- Away Team Details -->
+                <div class="w-full md:w-1/2 p-4 md:pl-8">
+                    <h4 class="text-xl font-semibold text-center mb-2" id="details-away-team"></h4>
+                    <p class="text-sm text-center text-gray-600" id="details-away-stats"></p>
+                     <div class="mt-4 p-4 bg-gray-50 rounded-lg shadow-inner">
+                        <h5 class="font-bold text-gray-700 mb-2">Team Stats:</h5>
+                        <ul class="text-sm space-y-1">
+                            <li><span class="font-semibold">Played:</span> <span id="away-played"></span></li>
+                            <li><span class="font-semibold">Wins:</span> <span id="away-wins"></span></li>
+                            <li><span class="font-semibold">Losses:</span> <span id="away-losses"></span></li>
+                            <li><span class="font-semibold">Draws:</span> <span id="away-draws"></span></li>
+                            <li><span class="font-semibold">Win %:</span> <span id="away-win-percent"></span></li>
+                            <li><span class="font-semibold">Form:</span> <span id="away-form"></span></li>
+                            <li><span class="font-semibold">Win Streak:</span> <span id="away-win-streak"></span></li>
+                            <li><span class="font-semibold">Goals For:</span> <span id="away-gf"></span></li>
+                            <li><span class="font-semibold">Goals Against:</span> <span id="away-ga"></span></li>
+                            <li><span class="font-semibold">Goal Diff:</span> <span id="away-gd"></span></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Match Odds -->
+            <div class="mt-4 bg-blue-50 p-4 rounded-lg shadow-md">
+                <h4 class="text-lg font-bold text-center text-blue-800 mb-2">Match Odds</h4>
+                <div class="flex justify-center space-x-4 text-center">
+                    <div>
+                        <p class="text-xs text-gray-500">Home</p>
+                        <p class="text-lg font-bold" id="odds-home"></p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-gray-500">Draw</p>
+                        <p class="text-lg font-bold" id="odds-draw"></p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-gray-500">Away</p>
+                        <p class="text-lg font-bold" id="odds-away"></p>
+                    </div>
+                </div>
+                <div class="mt-2 text-center text-sm font-semibold" id="odds-bts"></div>
+                
+                <div class="flex justify-center space-x-4 mt-4 text-sm text-gray-600">
+                     <label>
+                        Update Odds:
+                        <input type="text" id="manual-odds" placeholder="e.g., 2.00 3.50 3.00" class="odd-input w-48 p-1 rounded-md border-2 border-gray-300">
+                    </label>
+                    <button id="update-odds-btn" class="px-3 py-1 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition-colors">Update</button>
+                </div>
+            </div>
+            
+            <div class="flex justify-center mt-6">
+                <button id="close-details-modal-btn" class="px-6 py-3 bg-gray-300 text-gray-800 rounded-lg hover:bg-gray-400">Close</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    let teams = [];
+    let matches = [];
+    let matchday = 0;
+
+    const teamInput = document.getElementById('new-team-name');
+    const addTeamBtn = document.getElementById('add-team-btn');
+    const teamsList = document.getElementById('teams-list');
+    const teamCountSpan = document.getElementById('team-count');
+    const generateFixturesBtn = document.getElementById('generate-fixtures-btn');
+    const doubleRoundRobinCheckbox = document.getElementById('double-round-robin');
+    const saveDataBtn = document.getElementById('save-data-btn');
+    const loadDataBtn = document.getElementById('load-data-btn');
+
+    const messageBox = document.getElementById('message-box');
+    const messageContent = messageBox.querySelector('div');
+
+    const tabButtons = document.querySelectorAll('.tab-button');
+    const pages = document.querySelectorAll('.page');
+
+    const fixturesNav = document.getElementById('fixtures-nav');
+    const fixturesList = document.getElementById('fixtures-list');
+    const matchdayTitle = document.getElementById('matchday-title');
+    const prevMatchdayBtn = document.getElementById('prev-matchday-btn');
+    const nextMatchdayBtn = document.getElementById('next-matchday-btn');
+
+    const tableBody = document.getElementById('table-body');
+    
+    // Modal elements
+    const reportModal = document.getElementById('report-modal');
+    const matchTeamsText = document.getElementById('match-teams');
+    const homeScoreInput = document.getElementById('home-score');
+    const awayScoreInput = document.getElementById('away-score');
+    const saveReportBtn = document.getElementById('save-report-btn');
+    const cancelReportBtn = document.getElementById('cancel-report-btn');
+    let currentMatchId = null;
+
+    const detailsModal = document.getElementById('details-modal');
+    const closeDetailsModalBtn = document.getElementById('close-details-modal-btn');
+    
+    const oddsHome = document.getElementById('odds-home');
+    const oddsDraw = document.getElementById('odds-draw');
+    const oddsAway = document.getElementById('odds-away');
+    const oddsBTS = document.getElementById('odds-bts');
+    const manualOddsInput = document.getElementById('manual-odds');
+    const updateOddsBtn = document.getElementById('update-odds-btn');
+
+    const homeWinPercentSpan = document.getElementById('home-win-percent');
+    const awayWinPercentSpan = document.getElementById('away-win-percent');
+
+    // Utility functions
+    function showMessage(text, type = 'success') {
+        let colorClass = '';
+        if (type === 'success') {
+            colorClass = 'bg-green-500';
+        } else if (type === 'error') {
+            colorClass = 'bg-red-500';
+        } else if (type === 'info') {
+            colorClass = 'bg-blue-500';
+        }
+        
+        messageContent.textContent = text;
+        messageContent.className = 'px-6 py-3 rounded-lg shadow-xl text-center text-white font-bold transition-all duration-500 ' + colorClass;
+        messageBox.style.transform = 'translateY(0)';
+        messageBox.style.opacity = '1';
+
+        setTimeout(() => {
+            messageBox.style.transform = 'translateY(-20px)';
+            messageBox.style.opacity = '0';
+        }, 3000);
+    }
+
+    function switchTab(tabName) {
+        pages.forEach(page => {
+            if (page.id === tabName) {
+                page.classList.add('active');
+            } else {
+                page.classList.remove('active');
+            }
+        });
+        tabButtons.forEach(btn => {
+            if (btn.dataset.tab === tabName) {
+                btn.classList.add('bg-blue-600', 'text-white');
+                btn.classList.remove('bg-gray-200', 'text-gray-700');
+            } else {
+                btn.classList.add('bg-gray-200', 'text-gray-700');
+                btn.classList.remove('bg-blue-600', 'text-white');
+            }
+        });
+        
+        // Specific actions for each tab
+        if (tabName === 'fixtures') {
+            if (matches.length > 0) {
+                fixturesNav.style.display = 'flex';
+                renderFixtures();
+            } else {
+                fixturesNav.style.display = 'none';
+                fixturesList.innerHTML = `<p class="text-center text-gray-500 mt-4">No fixtures generated. Please add teams and generate fixtures.</p>`;
+            }
+        } else if (tabName === 'table') {
+            if (matches.length > 0) {
+                updateTable();
+            } else {
+                tableBody.innerHTML = `<tr><td colspan="9" class="text-center text-gray-500 py-4">No data to display. Generate fixtures and report scores.</td></tr>`;
+            }
+        }
+    }
+
+    // Save and Load functions
+    function saveData() {
+        const data = {
+            teams: teams,
+            matches: matches,
+            matchday: matchday
+        };
+        localStorage.setItem('efootball_league_data', JSON.stringify(data));
+        showMessage('Progress saved successfully!');
+    }
+
+    function loadData() {
+        const savedData = localStorage.getItem('efootball_league_data');
+        if (savedData) {
+            const data = JSON.parse(savedData);
+            teams = data.teams;
+            matches = data.matches;
+            matchday = data.matchday;
+            updateTeamsList();
+            showMessage('Progress loaded successfully!', 'info');
+        } else {
+            showMessage('No saved progress found.', 'error');
+        }
+    }
+
+    // Teams Management
+    function addTeam() {
+        const teamName = teamInput.value.trim();
+        if (teamName.length < 3) {
+            showMessage("Team name must be at least 3 characters long.", "error");
+            return;
+        }
+        if (teams.find(t => t.name.toLowerCase() === teamName.toLowerCase())) {
+            showMessage("A team with this name already exists.", "error");
+            return;
+        }
+        teams.push({ id: Date.now(), name: teamName });
+        teamInput.value = '';
+        updateTeamsList();
+        saveData();
+        showMessage(`Team "${teamName}" added successfully.`);
+    }
+
+    function removeTeam(id) {
+        teams = teams.filter(team => team.id !== id);
+        updateTeamsList();
+        saveData();
+        showMessage("Team removed successfully.", "info");
+    }
+
+    function updateTeamsList() {
+        teamsList.innerHTML = '';
+        teamCountSpan.textContent = teams.length;
+        teams.forEach(team => {
+            const li = document.createElement('li');
+            li.className = 'flex items-center justify-between p-3 bg-white rounded-lg border border-gray-200 shadow-sm transition-all duration-200 hover:bg-gray-50';
+            li.innerHTML = `
+                <span class="text-gray-800 font-semibold">${team.name}</span>
+                <button class="remove-team-btn text-red-500 hover:text-red-700 font-bold" data-id="${team.id}">Remove</button>
+            `;
+            teamsList.appendChild(li);
+        });
+        if (teams.length === 0) {
+            teamsList.innerHTML = `<p class="text-center text-gray-500">No teams added yet.</p>`;
+        }
+    }
+
+    // Fixture Generation
+    function generateFixtures() {
+        if (teams.length < 2) {
+            showMessage("Please add at least 2 teams to generate fixtures.", "error");
+            return;
+        }
+        
+        matches = [];
+        matchday = 0;
+        const tempTeams = [...teams];
+        
+        if (tempTeams.length % 2 !== 0) {
+            tempTeams.push({ id: 'bye', name: 'BYE' });
+        }
+
+        const numTeams = tempTeams.length;
+        const rounds = numTeams - 1;
+        const half = numTeams / 2;
+
+        for (let round = 0; round < rounds; round++) {
+            let roundMatches = [];
+            for (let i = 0; i < half; i++) {
+                const home = tempTeams[i];
+                const away = tempTeams[numTeams - 1 - i];
+
+                if (home.id !== 'bye' && away.id !== 'bye') {
+                    roundMatches.push({
+                        id: Date.now() + Math.random(),
+                        home: home.name,
+                        away: away.name,
+                        matchday: round + 1,
+                        played: false,
+                        homeScore: null,
+                        awayScore: null,
+                    });
+                }
+            }
+            matches.push(roundMatches);
+            
+            // Rotate teams, keeping the first team fixed
+            tempTeams.splice(1, 0, tempTeams.pop());
+        }
+
+        // Add second round of fixtures if double round-robin is checked
+        if (doubleRoundRobinCheckbox.checked) {
+            const secondHalfMatches = matches.map(roundMatches => 
+                roundMatches.map(match => ({
+                    id: Date.now() + Math.random(),
+                    home: match.away,
+                    away: match.home,
+                    matchday: match.matchday + rounds,
+                    played: false,
+                    homeScore: null,
+                    awayScore: null,
+                }))
+            );
+            matches = matches.concat(secondHalfMatches);
+        }
+
+        showMessage(`Fixtures generated for ${teams.length} teams.`);
+        matchday = 1;
+        saveData();
+        switchTab('fixtures');
+    }
+
+    function renderFixtures() {
+        fixturesNav.style.display = 'flex';
+        matchdayTitle.textContent = `Matchday ${matchday}`;
+        fixturesList.innerHTML = '';
+
+        if (matches.length === 0) {
+            fixturesNav.style.display = 'none';
+            fixturesList.innerHTML = `<p class="text-center text-gray-500 mt-4">No fixtures generated. Please add teams and generate fixtures.</p>`;
+            return;
+        }
+
+        const currentMatchdayMatches = matches.flat().filter(m => m.matchday === matchday);
+
+        if (currentMatchdayMatches.length === 0) {
+            fixturesNav.style.display = 'none';
+            fixturesList.innerHTML = `<p class="text-center text-gray-500 mt-4">No fixtures for this matchday.</p>`;
+            return;
+        }
+
+        currentMatchdayMatches.forEach(match => {
+            const matchDiv = document.createElement('div');
+            matchDiv.className = 'p-4 bg-white rounded-lg border border-gray-200 shadow-sm flex flex-col sm:flex-row items-center justify-between space-y-2 sm:space-y-0';
+            
+            const scoreDisplay = match.played
+                ? `<span class="text-xl font-bold text-gray-800">${match.homeScore} - ${match.awayScore}</span>`
+                : `<span class="text-gray-500">vs</span>`;
+
+            matchDiv.innerHTML = `
+                <div class="w-full sm:w-1/3 text-center sm:text-left font-semibold text-gray-800">${match.home}</div>
+                <div class="flex items-center space-x-4">
+                    ${scoreDisplay}
+                    <button class="details-btn px-3 py-1 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors duration-200 text-sm" data-id="${match.id}">Details</button>
+                    <button class="report-score-btn px-3 py-1 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors duration-200 text-sm" data-id="${match.id}">
+                        ${match.played ? 'Edit Score' : 'Report Score'}
+                    </button>
+                </div>
+                <div class="w-full sm:w-1/3 text-center sm:text-right font-semibold text-gray-800">${match.away}</div>
+            `;
+            fixturesList.appendChild(matchDiv);
+        });
+
+        // Disable nav buttons if at the start or end of fixtures
+        prevMatchdayBtn.disabled = matchday === 1;
+        nextMatchdayBtn.disabled = matchday >= matches.flat().slice(-1)[0].matchday;
+        
+        prevMatchdayBtn.classList.toggle('opacity-50', prevMatchdayBtn.disabled);
+        nextMatchdayBtn.classList.toggle('opacity-50', nextMatchdayBtn.disabled);
+    }
+
+    // Statistics and Table
+    function getTeamStats(teamName) {
+        const teamStats = {
+            name: teamName,
+            played: 0,
+            wins: 0,
+            draws: 0,
+            losses: 0,
+            goalsFor: 0,
+            goalsAgainst: 0,
+            goalDiff: 0,
+            points: 0,
+            winStreak: 0,
+            form: [],
+        };
+
+        const teamMatches = matches.flat().filter(m => m.home === teamName || m.away === teamName);
+        let currentWinStreak = 0;
+        
+        teamMatches.forEach(match => {
+            if (match.played) {
+                teamStats.played++;
+                if (match.home === teamName) {
+                    teamStats.goalsFor += match.homeScore;
+                    teamStats.goalsAgainst += match.awayScore;
+                    if (match.homeScore > match.awayScore) {
+                        teamStats.wins++;
+                        teamStats.points += 3;
+                        currentWinStreak++;
+                        teamStats.form.push('W');
+                    } else if (match.homeScore < match.awayScore) {
+                        teamStats.losses++;
+                        currentWinStreak = 0;
+                        teamStats.form.push('L');
+                    } else {
+                        teamStats.draws++;
+                        teamStats.points += 1;
+                        currentWinStreak = 0;
+                        teamStats.form.push('D');
+                    }
+                } else { // Away match
+                    teamStats.goalsFor += match.awayScore;
+                    teamStats.goalsAgainst += match.homeScore;
+                    if (match.awayScore > match.homeScore) {
+                        teamStats.wins++;
+                        teamStats.points += 3;
+                        currentWinStreak++;
+                        teamStats.form.push('W');
+                    } else if (match.awayScore < match.homeScore) {
+                        teamStats.losses++;
+                        currentWinStreak = 0;
+                        teamStats.form.push('L');
+                    } else {
+                        teamStats.draws++;
+                        teamStats.points += 1;
+                        currentWinStreak = 0;
+                        teamStats.form.push('D');
+                    }
+                }
+                teamStats.winStreak = Math.max(teamStats.winStreak, currentWinStreak);
+            }
+        });
+
+        teamStats.goalDiff = teamStats.goalsFor - teamStats.goalsAgainst;
+        teamStats.winPercent = teamStats.played > 0 ? (teamStats.wins / teamStats.played * 100).toFixed(0) : 100;
+        
+        return teamStats;
+    }
+    
+    function updateTable() {
+        tableBody.innerHTML = '';
+        if (teams.length === 0) {
+            tableBody.innerHTML = `<tr><td colspan="9" class="text-center text-gray-500 py-4">No data to display. Generate fixtures and report scores.</td></tr>`;
+            return;
+        }
+
+        const teamStats = teams.map(team => getTeamStats(team.name));
+        const sortedStats = teamStats.sort((a, b) => {
+            if (b.points !== a.points) return b.points - a.points;
+            if (b.goalDiff !== a.goalDiff) return b.goalDiff - a.goalDiff;
+            return b.goalsFor - a.goalsFor;
+        });
+
+        sortedStats.forEach((team, index) => {
+            const row = tableBody.insertRow();
+            let rowClass = '';
+            if (index === 0) rowClass = 'bg-yellow-100 border-b font-bold';
+            else if (index < 3) rowClass = 'bg-green-100 border-b';
+            else if (index >= sortedStats.length - 3) rowClass = 'bg-red-100 border-b';
+
+            row.className = rowClass;
+            
+            const formHtml = team.form.slice(-5).map(f => `<span class="form-letter form-${f}">${f}</span>`).join('');
+            
+            row.innerHTML = `
+                <td class="px-2 py-2 text-center font-bold">${index + 1}</td>
+                <td class="px-6 py-2">${team.name} <div class="inline-flex items-center ml-2">${formHtml}</div></td>
+                <td class="px-2 py-2 text-center">${team.played}</td>
+                <td class="px-2 py-2 text-center">${team.wins}</td>
+                <td class="px-2 py-2 text-center">${team.draws}</td>
+                <td class="px-2 py-2 text-center">${team.losses}</td>
+                <td class="px-2 py-2 text-center">${team.goalsFor}</td>
+                <td class="px-2 py-2 text-center">${team.goalsAgainst}</td>
+                <td class="px-2 py-2 text-center">${team.goalDiff}</td>
+                <td class="px-2 py-2 text-center font-bold">${team.points}</td>
+            `;
+        });
+    }
+
+    function getWinPercentColor(winPercent) {
+        if (winPercent >= 80) return 'win-percent-color-100';
+        if (winPercent >= 60) return 'win-percent-color-80';
+        if (winPercent >= 50) return 'win-percent-color-60';
+        if (winPercent >= 39) return 'win-percent-color-40';
+        return 'win-percent-color-0';
+    }
+
+    function calculateOdds(homeTeamStats, awayTeamStats) {
+        const homePoints = homeTeamStats.points;
+        const awayPoints = awayTeamStats.points;
+
+        const totalPoints = homePoints + awayPoints;
+
+        let homeWinProb = 0.35;
+        let awayWinProb = 0.35;
+        let drawProb = 0.3;
+
+        // Base the probabilities on points if teams have played at least one game
+        if (totalPoints > 0) {
+            homeWinProb = homePoints / totalPoints * 0.7;
+            awayWinProb = awayPoints / totalPoints * 0.7;
+            drawProb = 1 - homeWinProb - awayWinProb;
+
+            // Ensure draw probability is not too low
+            if (drawProb < 0.25) {
+                const diff = 0.25 - drawProb;
+                homeWinProb -= diff / 2;
+                awayWinProb -= diff / 2;
+                drawProb = 0.25;
+            }
+        }
+
+        const odds = {
+            home: (1 / homeWinProb).toFixed(2),
+            draw: (1 / drawProb).toFixed(2),
+            away: (1 / awayWinProb).toFixed(2),
+        };
+        
+        let btsProb = 0.5;
+        if (homeTeamStats.played > 0 && awayTeamStats.played > 0) {
+            const homeGF = homeTeamStats.goalsFor / homeTeamStats.played;
+            const awayGF = awayTeamStats.goalsFor / awayTeamStats.played;
+            btsProb = Math.min(0.9, (homeGF + awayGF) / 10 + 0.3);
+        } else if (homeTeamStats.played > 0 || awayTeamStats.played > 0) {
+            btsProb = 0.5;
+        }
+        
+        const btsOdds = (1 / btsProb).toFixed(2);
+        
+        return { odds, btsOdds };
+    }
+
+    // Event Listeners
+    addTeamBtn.addEventListener('click', addTeam);
+    teamInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') addTeam();
+    });
+
+    teamsList.addEventListener('click', (e) => {
+        if (e.target.classList.contains('remove-team-btn')) {
+            const id = parseInt(e.target.dataset.id);
+            removeTeam(id);
+        }
+    });
+
+    generateFixturesBtn.addEventListener('click', generateFixtures);
+    saveDataBtn.addEventListener('click', saveData);
+    loadDataBtn.addEventListener('click', loadData);
+
+    tabButtons.forEach(button => {
+        button.addEventListener('click', () => {
+            switchTab(button.dataset.tab);
+        });
+    });
+
+    prevMatchdayBtn.addEventListener('click', () => {
+        if (matchday > 1) {
+            matchday--;
+            renderFixtures();
+        }
+    });
+
+    nextMatchdayBtn.addEventListener('click', () => {
+        if (matchday < matches.flat().slice(-1)[0].matchday) {
+            matchday++;
+            renderFixtures();
+        }
+    });
+
+    fixturesList.addEventListener('click', (e) => {
+        if (e.target.classList.contains('report-score-btn')) {
+            currentMatchId = parseFloat(e.target.dataset.id);
+            const match = matches.flat().find(m => m.id === currentMatchId);
+            matchTeamsText.textContent = `${match.home} vs ${match.away}`;
+            homeScoreInput.value = match.played ? match.homeScore : '';
+            awayScoreInput.value = match.played ? match.awayScore : '';
+            reportModal.classList.remove('hidden');
+        } else if (e.target.classList.contains('details-btn')) {
+            const matchId = parseFloat(e.target.dataset.id);
+            const match = matches.flat().find(m => m.id === matchId);
+            showMatchDetailsModal(match);
+        }
+    });
+
+    tableBody.addEventListener('click', (e) => {
+        if (e.target.classList.contains('details-btn')) {
+            const teamName = e.target.dataset.id;
+            const teamMatch = matches.flat().find(m => m.home === teamName || m.away === teamName);
+            if(teamMatch) {
+                showMatchDetailsModal(teamMatch);
+            } else {
+                showMessage("No match details available for this team yet.", "info");
+            }
+        }
+    });
+    
+    saveReportBtn.addEventListener('click', () => {
+        const homeScore = parseInt(homeScoreInput.value);
+        const awayScore = parseInt(awayScoreInput.value);
+
+        if (isNaN(homeScore) || isNaN(awayScore) || homeScore < 0 || awayScore < 0) {
+            showMessage("Please enter valid scores.", "error");
+            return;
+        }
+
+        const match = matches.flat().find(m => m.id === currentMatchId);
+        if (match) {
+            match.homeScore = homeScore;
+            match.awayScore = awayScore;
+            match.played = true;
+        }
+        
+        reportModal.classList.add('hidden');
+        renderFixtures();
+        updateTable();
+        saveData();
+        showMessage("Match result saved successfully.");
+    });
+
+    cancelReportBtn.addEventListener('click', () => {
+        reportModal.classList.add('hidden');
+    });
+
+    closeDetailsModalBtn.addEventListener('click', () => {
+        detailsModal.classList.add('hidden');
+    });
+
+    updateOddsBtn.addEventListener('click', () => {
+        const manualOdds = manualOddsInput.value.split(' ').map(Number);
+        if (manualOdds.length === 3 && manualOdds.every(num => !isNaN(num))) {
+            oddsHome.textContent = manualOdds[0].toFixed(2);
+            oddsDraw.textContent = manualOdds[1].toFixed(2);
+            oddsAway.textContent = manualOdds[2].toFixed(2);
+            showMessage("Odds updated manually.");
+        } else {
+            showMessage("Invalid odds format. Please enter three numbers separated by spaces (e.g., 2.00 3.50 3.00).", "error");
+        }
+    });
+
+    function showMatchDetailsModal(match) {
+        if (!match) {
+            showMessage("Match not found.", "error");
+            return;
+        }
+        
+        const homeStats = getTeamStats(match.home);
+        const awayStats = getTeamStats(match.away);
+
+        // Clear existing color classes
+        homeWinPercentSpan.classList.remove(...homeWinPercentSpan.classList);
+        awayWinPercentSpan.classList.remove(...awayWinPercentSpan.classList);
+        
+        // Populate home team details
+        document.getElementById('details-home-team').textContent = match.home;
+        document.getElementById('home-played').textContent = homeStats.played;
+        document.getElementById('home-wins').textContent = homeStats.wins;
+        document.getElementById('home-losses').textContent = homeStats.losses;
+        document.getElementById('home-draws').textContent = homeStats.draws;
+        homeWinPercentSpan.textContent = `${homeStats.winPercent}%`;
+        homeWinPercentSpan.classList.add(getWinPercentColor(homeStats.winPercent));
+        document.getElementById('home-form').innerHTML = homeStats.form.slice(-5).map(f => `<span class="form-letter form-${f}">${f}</span>`).join('');
+        document.getElementById('home-win-streak').textContent = homeStats.winStreak;
+        document.getElementById('home-gf').textContent = homeStats.goalsFor;
+        document.getElementById('home-ga').textContent = homeStats.goalsAgainst;
+        document.getElementById('home-gd').textContent = homeStats.goalDiff;
+
+        // Populate away team details
+        document.getElementById('details-away-team').textContent = match.away;
+        document.getElementById('away-played').textContent = awayStats.played;
+        document.getElementById('away-wins').textContent = awayStats.wins;
+        document.getElementById('away-losses').textContent = awayStats.losses;
+        document.getElementById('away-draws').textContent = awayStats.draws;
+        awayWinPercentSpan.textContent = `${awayStats.winPercent}%`;
+        awayWinPercentSpan.classList.add(getWinPercentColor(awayStats.winPercent));
+        document.getElementById('away-form').innerHTML = awayStats.form.slice(-5).map(f => `<span class="form-letter form-${f}">${f}</span>`).join('');
+        document.getElementById('away-win-streak').textContent = awayStats.winStreak;
+        document.getElementById('away-gf').textContent = awayStats.goalsFor;
+        document.getElementById('away-ga').textContent = awayStats.goalsAgainst;
+        document.getElementById('away-gd').textContent = awayStats.goalDiff;
+
+        // Calculate and display odds
+        const { odds, btsOdds } = calculateOdds(homeStats, awayStats);
+        oddsHome.textContent = odds.home;
+        oddsDraw.textContent = odds.draw;
+        oddsAway.textContent = odds.away;
+        oddsBTS.textContent = `Both Teams to Score: ${btsOdds}`;
+        
+        detailsModal.classList.remove('hidden');
+    }
+
+    // Initial setup
+    loadData();
+    updateTeamsList();
+    switchTab('teams');
+
+</script>
+</body>
+</html>
